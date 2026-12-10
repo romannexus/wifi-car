@@ -1,1 +1,1 @@
-# wifi-car
+<!-- Project overview and setup guidance for wifi-parking-car. -->
