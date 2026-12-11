@@ -27,7 +27,7 @@ ESP32 (car)  --WS client--> ws://<HOST_IP>:8080/ws/car --> Node backend (broker)
 
 - ESP32 runs FreeRTOS across both cores: Core 0 handles Wi-Fi + the WebSocket client, parses incoming JSON commands, and updates `lastCommandTime` for the watchdog. Core 1 handles sequential sensor polling (~25–30 ms per sensor, full 360° cycle ≈ 100–120 ms, via `attachInterrupt` for echo timing) and motor PWM / collision locking.
 - Backend relays telemetry from car → all connected UI clients (`backend/src/ws/carHandler.ts`, `backend/src/ws/uiHandler.ts`), and relays UI commands → car. `backend/src/services/mockCar.ts` provides a virtual sensor simulator so frontend/backend work doesn't require real hardware.
-- Frontend's `useCarSocket.ts` hook maintains the WebSocket connection with auto-reconnect; `ControlPad.tsx` captures held WASD keys and sends commands on change plus a 150 ms heartbeat; `ParkingRadar.tsx` renders the 4 sensor arcs; `StatusBar.tsx` shows car online/offline and the max-speed slider; `TelemetryChart.tsx` plots distance history.
+- Frontend's `useCarConnection.ts` hook maintains the WebSocket connection with auto-reconnect (plus a built-in mock sensor simulator for hardware-free UI work); `ControlPad.tsx` captures held WASD keys and sends commands on change plus a 120 ms heartbeat; `ParkingRadar.tsx` renders the 4 sensor arcs; `PacketTerminal.tsx` shows car online/offline, the live packet log, the mock toggle, and the max-speed slider.
 
 ### WebSocket JSON contracts (must be followed exactly — see README section 4 for full examples)
 
@@ -37,11 +37,11 @@ ESP32 (car)  --WS client--> ws://<HOST_IP>:8080/ws/car --> Node backend (broker)
 ```
 Distances are in cm; `200` means "out of range" (>200 cm).
 
-**Commands**, frontend → backend → ESP32, on state change + 150 ms heartbeat:
+**Commands**, frontend → backend → ESP32, on state change + 120 ms heartbeat:
 ```json
-{ "type": "command", "move": "FORWARD_LEFT", "maxSpeed": 180 }
+{ "type": "command", "direction": "FORWARD_LEFT", "maxSpeed": 180 }
 ```
-`move` is one of: `STOP`, `FORWARD` (W), `BACKWARD` (S), `LEFT` (A, pivot), `RIGHT` (D, pivot), `FORWARD_LEFT` (W+A), `FORWARD_RIGHT` (W+D), `BACKWARD_LEFT` (S+A), `BACKWARD_RIGHT` (S+D). `maxSpeed` is an integer `0..255`.
+`direction` is one of: `STOP`, `FORWARD` (W), `BACKWARD` (S), `LEFT` (A, pivot), `RIGHT` (D, pivot), `FORWARD_LEFT` (W+A), `FORWARD_RIGHT` (W+D), `BACKWARD_LEFT` (S+A), `BACKWARD_RIGHT` (S+D). `maxSpeed` is an integer `0..255`.
 
 ## Hardware spec (firmware/ constraints — do not change without explicit instruction)
 
@@ -64,7 +64,7 @@ Power and component choices are already finalized and ordered — do not alter p
 ## Backend/frontend coding rules
 
 - Strict TypeScript in `backend/` and `frontend/` — no `any`. Types must match the WebSocket JSON contracts above (see `frontend/src/types/telemetry.ts` for the shared interfaces).
-- `ParkingRadar.tsx` arc colors must track distance dynamically: `> 50 cm` green (`#22c55e`), `20–50 cm` yellow/orange (`#eab308`), `< 20 cm` red (`#ef4444`), with an additional visual "blocked" indicator at `< 15 cm`.
+- `ParkingRadar.tsx` arc colors must track distance dynamically: `> 60 cm` green (`#22C55E`), `25–60 cm` amber (`#EAB308`), `< 25 cm` red (`#EF4444`), with an additional visual "blocked" indicator at `< 15 cm`.
 
 ## Local development
 
