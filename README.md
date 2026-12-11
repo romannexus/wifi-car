@@ -85,17 +85,17 @@ Safety Watchdog: Якщо від бекенду не надходило жодн
 ```
 
 Значення відстані вказуються в сантиметрах (`cm`). Якщо перешкода поза межами вимірювання (`> 200 см`), передається `200`.
-4.2. Команди керування: `Frontend → Backend → ESP32` (при зміні стану + heartbeat кожні 150 мс)
+4.2. Команди керування: `Frontend → Backend → ESP32` (при зміні стану + heartbeat кожні 120 мс)
 
 ```json
 {
   "type": "command",
-  "move": "FORWARD_LEFT",
+  "direction": "FORWARD_LEFT",
   "maxSpeed": 180
 }
 ```
 
-Допустимі значення `move`:
+Допустимі значення `direction`:
 `"STOP"` — повна зупинка
 `"FORWARD"` (`W`) — прямо вперед
 `"BACKWARD"` (`S`) — прямо назад
@@ -133,20 +133,30 @@ wifi-parking-car/
 │   ├── Dockerfile
 │   ├── package.json
 │   └── tsconfig.json
-├── frontend/                  # React + Vite + TypeScript веб-дашборд
+├── frontend/                  # React + Vite + TypeScript веб-дашборд (ESP32_ROVER_HUD v1.1)
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── ParkingRadar.tsx   # SVG-машинка з 4 дугами (зелений >50см, жовтий 20-50см, червоний <20см)
+│   │   │   ├── ParkingRadar.tsx   # SVG-платформа 140мм: композиція з radar/*
+│   │   │   ├── radar/
+│   │   │   │   ├── geometry.ts       # polarToCartesian / arcPath (спільна тригонометрія)
+│   │   │   │   ├── PlatformBody.tsx  # статична деко-оболонка (деки, кріплення, пасивні колеса)
+│   │   │   │   ├── DrivenWheel.tsx    # одне ведуче колесо (ліве/праве) з анімацією протектора
+│   │   │   │   └── SensorSector.tsx   # один сектор (3 дуги + підпис + бейдж BLOCKED)
 │   │   │   ├── ControlPad.tsx     # Обробка клавіатури WASD (Set затиснутих клавіш) + екранні кнопки
-│   │   │   ├── TelemetryChart.tsx # Графік зміни відстані у реальному часі
-│   │   │   └── StatusBar.tsx      # Індикатор з'єднання ESP32, перемикач Mock-режиму, слайдер швидкості
+│   │   │   └── PacketTerminal.tsx # LIVE_PACKET_STREAM лог + HARDWARE_CTRL (MAX_PWM, E-STOP, MOCK)
 │   │   ├── hooks/
-│   │   │   └── useCarSocket.ts    # WebSocket клієнт з автоперепідключенням
+│   │   │   └── useCarConnection.ts # WebSocket клієнт з автоперепідключенням + вбудований mock-симулятор
 │   │   ├── types/
 │   │   │   └── telemetry.ts       # Спільні TypeScript типи для контракту даних
-│   │   └── App.tsx
+│   │   ├── utils/
+│   │   │   └── kinematics.ts      # WASD→напрямок, напрямок→ШІМ коліс, блокування <15см, кольори радара
+│   │   ├── App.tsx
+│   │   ├── main.tsx
+│   │   └── index.css
 │   ├── Dockerfile
 │   ├── package.json
+│   ├── tailwind.config.ts
+│   ├── postcss.config.js
 │   └── vite.config.ts
 ├── docker-compose.yml         # Оркестрація backend (порт 8080) та frontend (порт 3000)
 └── README.md
@@ -160,9 +170,9 @@ wifi-parking-car/
    Без блокуючого коду на ESP32: У `firmware/` заборонено використовувати `delay()` всередині основного циклу опитування датчиків або обробки WebSocket — використовувати `vTaskDelay()` (FreeRTOS) або неблокуючі таймери `millis()` / `micros()`.
    Захист драйвера MX1508: При різкій зміні напрямку обертання мотора (`FORWARD` → `BACKWARD`) робити коротку паузу (dead-time ~50 мс) або плавний скид PWM, щоб уникнути пікових кидків струму.
    Візуалізація парктроніка: Кольори дуг у `ParkingRadar.tsx` мають змінюватися динамічно:
-   `> 50 см` — зелений (`#22c55e`)
-   `20 – 50 см` — жовтий/помаранчевий (`#eab308`)
-   `< 20 см` — червоний (`#ef4444`) + візуальна індикація блокування при `< 15 см`.
+   `> 60 см` — зелений (`#22C55E`)
+   `25 – 60 см` — жовтий/помаранчевий (`#EAB308`)
+   `< 25 см` — червоний (`#EF4444`) + візуальна індикація блокування при `< 15 см`.
 
 ---
 
